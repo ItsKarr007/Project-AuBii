@@ -1,3 +1,9 @@
 <resources>
-    <string name="app_name">projectAuBii</string>
+    <string name="title_add_user">Tambah Pengguna Baru</string>
+    <string name="title_edit_user">Edit Pengguna</string>
+    <string name="user_list">Daftar Pengguna (%1$d)</string>
+    <string name="name_required">Nama wajib diisi</string>
+    <string name="user_updated">Data berhasil diperbarui</string>
+    <string name="user_added">Pengguna berhasil ditambahkan</string>
+    <string name="user_deleted">Data dihapus</string>
 </resources>
