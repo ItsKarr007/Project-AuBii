@@ -4,8 +4,8 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
 import android.widget.BaseAdapter
+import android.widget.TextView
 
 class UserAdapter(
     private val context: Context,
@@ -28,7 +28,9 @@ class UserAdapter(
         val user = list[position]
 
         text1.text = user.name
-        text2.text = "${user.role} • ${user.status}"
+
+        val detail = "${user.role} • ${user.jenjang} ${user.kelas} • ${user.status}"
+        text2.text = detail
 
         return view
     }

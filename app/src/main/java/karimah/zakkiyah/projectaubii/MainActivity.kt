@@ -13,19 +13,20 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Load fragment pertama
+        // Load fragment pertama (Dashboard)
         if (savedInstanceState == null) {
             loadFragment(DashboardFragment())
         }
 
-        // BottomNavigationView listener
+        // Bottom Navigation Listener
         binding.bottomNavigation.setOnItemSelectedListener { item ->
             val fragment = when (item.itemId) {
-                R.id.nav_dashboard  -> DashboardFragment()
-                R.id.nav_user       -> UserFragment()
+                R.id.nav_dashboard -> DashboardFragment()
+                R.id.nav_user -> UserFragment()
                 R.id.nav_attendance -> AttendanceFragment()
-                R.id.nav_finance    -> FinanceFragment()
-                else                -> DashboardFragment()
+                R.id.nav_finance -> FinanceFragment()
+                R.id.nav_reports -> ReportsFragment()     // ← Tambahan baru
+                else -> DashboardFragment()
             }
             loadFragment(fragment)
             true

@@ -11,10 +11,12 @@ import android.database.sqlite.SQLiteOpenHelper
 data class User(
     val id: Int = 0,
     val name: String,
-    val email: String,
-    val phone: String,
+    val email: String = "",
+    val phone: String = "",
     val role: String,
-    val status: String,
+    val jenjang: String = "",
+    val kelas: String = "",
+    val status: String = "Aktif",
     val notifEnabled: Boolean = true
 )
 
@@ -23,7 +25,7 @@ data class Attendance(
     val userName: String,
     val date: String,
     val checkIn: String,
-    val checkOut: String,
+    val checkOut: String = "-",
     val status: String
 )
 
@@ -37,23 +39,23 @@ data class Finance(
     val note: String = ""
 )
 
-// ================== DATABASE ==================
+// ================== DATABASE HELPER ==================
 
 class DatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "aubii.db", null, 1) {
+    SQLiteOpenHelper(context, "aubii.db", null, 3) {
 
     companion object {
-        // USER
         const val TABLE_USERS = "users"
         const val COL_U_ID = "id"
         const val COL_U_NAME = "name"
-        const val COL_U_EMAIL = "email"
+        const val COL_U_email = "email"
         const val COL_U_PHONE = "phone"
         const val COL_U_ROLE = "role"
+        const val COL_U_JENJANG = "jenjang"
+        const val COL_U_KELAS = "kelas"
         const val COL_U_STATUS = "status"
         const val COL_U_NOTIF = "notif"
 
-        // ATTENDANCE
         const val TABLE_ATTENDANCE = "attendance"
         const val COL_A_ID = "id"
         const val COL_A_USER = "user_name"
@@ -62,7 +64,6 @@ class DatabaseHelper(context: Context) :
         const val COL_A_OUT = "check_out"
         const val COL_A_STATUS = "status"
 
-        // FINANCE
         const val TABLE_FINANCE = "finance"
         const val COL_F_ID = "id"
         const val COL_F_TITLE = "title"
@@ -71,17 +72,23 @@ class DatabaseHelper(context: Context) :
         const val COL_F_CATEGORY = "category"
         const val COL_F_DATE = "date"
         const val COL_F_NOTE = "note"
+
+        const val TABLE_SPP_TARIF = "spp_tarif"
+        const val COL_S_ID = "id"
+        const val COL_S_JENJANG = "jenjang"
+        const val COL_S_AMOUNT = "amount_per_month"
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-
         db.execSQL("""
             CREATE TABLE $TABLE_USERS (
                 $COL_U_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COL_U_NAME TEXT,
-                $COL_U_EMAIL TEXT,
+                $COL_U_email TEXT,
                 $COL_U_PHONE TEXT,
                 $COL_U_ROLE TEXT,
+                $COL_U_JENJANG TEXT,
+                $COL_U_KELAS TEXT,
                 $COL_U_STATUS TEXT,
                 $COL_U_NOTIF INTEGER
             )
@@ -109,23 +116,33 @@ class DatabaseHelper(context: Context) :
                 $COL_F_NOTE TEXT
             )
         """)
+
+        db.execSQL("""
+            CREATE TABLE $TABLE_SPP_TARIF (
+                $COL_S_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_S_JENJANG TEXT UNIQUE,
+                $COL_S_AMOUNT INTEGER
+            )
+        """)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.execSQL("DROP TABLE IF EXISTS $TABLE_USERS")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_ATTENDANCE")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_FINANCE")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_SPP_TARIF")
         onCreate(db)
     }
 
     // ================== USER ==================
-
     fun insertUser(user: User): Long {
         val cv = ContentValues().apply {
             put(COL_U_NAME, user.name)
-            put(COL_U_EMAIL, user.email)
+            put(COL_U_email, user.email)
             put(COL_U_PHONE, user.phone)
             put(COL_U_ROLE, user.role)
+            put(COL_U_JENJANG, user.jenjang)
+            put(COL_U_KELAS, user.kelas)
             put(COL_U_STATUS, user.status)
             put(COL_U_NOTIF, if (user.notifEnabled) 1 else 0)
         }
@@ -134,22 +151,25 @@ class DatabaseHelper(context: Context) :
 
     fun getAllUsers(): List<User> {
         val list = mutableListOf<User>()
-        val cursor = readableDatabase.query(TABLE_USERS, null, null, null, null, null, "$COL_U_NAME ASC")
+        val cursor = readableDatabase.query(
+            TABLE_USERS, null, null, null, null, null, "$COL_U_NAME ASC"
+        )
 
         while (cursor.moveToNext()) {
             list.add(
                 User(
                     id = cursor.getInt(cursor.getColumnIndexOrThrow(COL_U_ID)),
                     name = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_NAME)),
-                    email = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_EMAIL)) ?: "",
+                    email = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_email)) ?: "",
                     phone = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_PHONE)) ?: "",
                     role = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_ROLE)) ?: "",
-                    status = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_STATUS)) ?: "",
+                    jenjang = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_JENJANG)) ?: "",
+                    kelas = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_KELAS)) ?: "",
+                    status = cursor.getString(cursor.getColumnIndexOrThrow(COL_U_STATUS)) ?: "Aktif",
                     notifEnabled = cursor.getInt(cursor.getColumnIndexOrThrow(COL_U_NOTIF)) == 1
                 )
             )
         }
-
         cursor.close()
         return list
     }
@@ -157,9 +177,11 @@ class DatabaseHelper(context: Context) :
     fun updateUser(user: User): Int {
         val cv = ContentValues().apply {
             put(COL_U_NAME, user.name)
-            put(COL_U_EMAIL, user.email)
+            put(COL_U_email, user.email)
             put(COL_U_PHONE, user.phone)
             put(COL_U_ROLE, user.role)
+            put(COL_U_JENJANG, user.jenjang)
+            put(COL_U_KELAS, user.kelas)
             put(COL_U_STATUS, user.status)
             put(COL_U_NOTIF, if (user.notifEnabled) 1 else 0)
         }
@@ -171,21 +193,22 @@ class DatabaseHelper(context: Context) :
     }
 
     // ================== ATTENDANCE ==================
-
-    fun insertAttendance(a: Attendance): Long {
+    fun insertAttendance(attendance: Attendance): Long {
         val cv = ContentValues().apply {
-            put(COL_A_USER, a.userName)
-            put(COL_A_DATE, a.date)
-            put(COL_A_IN, a.checkIn)
-            put(COL_A_OUT, a.checkOut)
-            put(COL_A_STATUS, a.status)
+            put(COL_A_USER, attendance.userName)
+            put(COL_A_DATE, attendance.date)
+            put(COL_A_IN, attendance.checkIn)
+            put(COL_A_OUT, attendance.checkOut)
+            put(COL_A_STATUS, attendance.status)
         }
         return writableDatabase.insert(TABLE_ATTENDANCE, null, cv)
     }
 
     fun getAllAttendance(): List<Attendance> {
         val list = mutableListOf<Attendance>()
-        val cursor = readableDatabase.query(TABLE_ATTENDANCE, null, null, null, null, null, "$COL_A_DATE DESC")
+        val cursor = readableDatabase.query(
+            TABLE_ATTENDANCE, null, null, null, null, null, "$COL_A_DATE DESC"
+        )
 
         while (cursor.moveToNext()) {
             list.add(
@@ -194,12 +217,11 @@ class DatabaseHelper(context: Context) :
                     userName = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_USER)),
                     date = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_DATE)),
                     checkIn = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_IN)),
-                    checkOut = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_OUT)),
+                    checkOut = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_OUT)) ?: "-",
                     status = cursor.getString(cursor.getColumnIndexOrThrow(COL_A_STATUS))
                 )
             )
         }
-
         cursor.close()
         return list
     }
@@ -209,22 +231,23 @@ class DatabaseHelper(context: Context) :
     }
 
     // ================== FINANCE ==================
-
-    fun insertFinance(f: Finance): Long {
+    fun insertFinance(finance: Finance): Long {
         val cv = ContentValues().apply {
-            put(COL_F_TITLE, f.title)
-            put(COL_F_AMOUNT, f.amount)
-            put(COL_F_TYPE, f.type)
-            put(COL_F_CATEGORY, f.category)
-            put(COL_F_DATE, f.date)
-            put(COL_F_NOTE, f.note)
+            put(COL_F_TITLE, finance.title)
+            put(COL_F_AMOUNT, finance.amount)
+            put(COL_F_TYPE, finance.type)
+            put(COL_F_CATEGORY, finance.category)
+            put(COL_F_DATE, finance.date)
+            put(COL_F_NOTE, finance.note)
         }
         return writableDatabase.insert(TABLE_FINANCE, null, cv)
     }
 
     fun getAllFinance(): List<Finance> {
         val list = mutableListOf<Finance>()
-        val cursor = readableDatabase.query(TABLE_FINANCE, null, null, null, null, null, "$COL_F_DATE DESC")
+        val cursor = readableDatabase.query(
+            TABLE_FINANCE, null, null, null, null, null, "$COL_F_DATE DESC"
+        )
 
         while (cursor.moveToNext()) {
             list.add(
@@ -239,7 +262,6 @@ class DatabaseHelper(context: Context) :
                 )
             )
         }
-
         cursor.close()
         return list
     }
@@ -248,30 +270,44 @@ class DatabaseHelper(context: Context) :
         return writableDatabase.delete(TABLE_FINANCE, "$COL_F_ID=?", arrayOf(id.toString()))
     }
 
-    // ================== DASHBOARD ==================
+    // ================== SPP TARIF ==================
+    fun insertOrUpdateSppTarif(jenjang: String, amount: Long) {
+        val cv = ContentValues().apply {
+            put(COL_S_JENJANG, jenjang)
+            put(COL_S_AMOUNT, amount)
+        }
+        writableDatabase.insertWithOnConflict(TABLE_SPP_TARIF, null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 
-    fun countUsers(): Int {
-        val cursor = readableDatabase.rawQuery("SELECT COUNT(*) FROM $TABLE_USERS", null)
-        val count = if (cursor.moveToFirst()) cursor.getInt(0) else 0
+    fun getSppTarif(jenjang: String): Long {
+        val cursor = readableDatabase.query(
+            TABLE_SPP_TARIF, arrayOf(COL_S_AMOUNT),
+            "$COL_S_JENJANG=?", arrayOf(jenjang), null, null, null
+        )
+        val amount = if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         cursor.close()
+        return amount
+    }
+
+    fun generateSppInvoices(monthYear: String): Int {
+        val students = getAllUsers().filter { it.role == "Siswa" && it.jenjang.isNotEmpty() }
+        var count = 0
+
+        for (student in students) {
+            val tarif = getSppTarif(student.jenjang)
+            if (tarif > 0) {
+                val finance = Finance(
+                    title = "SPP ${student.jenjang} - $monthYear - ${student.name}",
+                    amount = tarif,
+                    type = "Pemasukan",
+                    category = "SPP",
+                    date = monthYear,
+                    note = "Tagihan otomatis"
+                )
+                insertFinance(finance)
+                count++
+            }
+        }
         return count
-    }
-
-    fun sumPemasukan(): Long {
-        val cursor = readableDatabase.rawQuery(
-            "SELECT SUM($COL_F_AMOUNT) FROM $TABLE_FINANCE WHERE $COL_F_TYPE='Pemasukan'", null
-        )
-        val sum = if (cursor.moveToFirst()) cursor.getLong(0) else 0L
-        cursor.close()
-        return sum
-    }
-
-    fun sumPengeluaran(): Long {
-        val cursor = readableDatabase.rawQuery(
-            "SELECT SUM($COL_F_AMOUNT) FROM $TABLE_FINANCE WHERE $COL_F_TYPE='Pengeluaran'", null
-        )
-        val sum = if (cursor.moveToFirst()) cursor.getLong(0) else 0L
-        cursor.close()
-        return sum
     }
 }

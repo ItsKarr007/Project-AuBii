@@ -1,19 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+
     <item
         android:id="@+id/nav_dashboard"
         android:icon="@drawable/ic_dashboard"
         android:title="Dashboard" />
+
     <item
         android:id="@+id/nav_user"
-        android:icon="@drawable/ic_people"
+        android:icon="@drawable/ic_users"
         android:title="Pengguna" />
+
     <item
         android:id="@+id/nav_attendance"
         android:icon="@drawable/ic_attendance"
         android:title="Absensi" />
+
     <item
         android:id="@+id/nav_finance"
         android:icon="@drawable/ic_finance"
         android:title="Keuangan" />
+
+    <!-- Menu Laporan (baru) -->
+    <item
+        android:id="@+id/nav_reports"
+        android:icon="@drawable/ic_reports"
+        android:title="Laporan" />
+
 </menu>
