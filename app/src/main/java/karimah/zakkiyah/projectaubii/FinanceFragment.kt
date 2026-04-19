@@ -11,16 +11,15 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import karimah.zakkiyah.projectaubii.databinding.FragmentFinanceBinding
 import java.text.NumberFormat
-import java.util.Calendar
-import java.util.Locale
+import java.util.*
 
 class FinanceFragment : Fragment() {
 
     private var _binding: FragmentFinanceBinding? = null
     private val binding get() = _binding!!
     private lateinit var db: DatabaseHelper
-    private val fmt = NumberFormat.getInstance(Locale("id", "ID"))
 
+    private val fmt = NumberFormat.getInstance(Locale.forLanguageTag("id-ID"))
     private val categories = arrayOf("SPP", "Honor Guru", "Operasional", "Peralatan", "Lain-lain")
 
     override fun onCreateView(
@@ -35,19 +34,29 @@ class FinanceFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         db = DatabaseHelper(requireContext())
 
-        // Spinner Kategori
+        setupSpinners()
+        setupDatePicker()
+        setupButtons()
+
+        loadFinanceList()
+    }
+
+    private fun setupSpinners() {
         val catAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, categories)
         catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         binding.spinnerCategory.adapter = catAdapter
+    }
 
-        // DatePicker untuk tanggal finance
+    private fun setupDatePicker() {
         binding.etFinDate.setOnClickListener {
             val cal = Calendar.getInstance()
             DatePickerDialog(requireContext(), { _, y, m, d ->
                 binding.etFinDate.setText("%04d-%02d-%02d".format(y, m + 1, d))
             }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
         }
+    }
 
+    private fun setupButtons() {
         binding.btnAddFinance.setOnClickListener {
             binding.cardForm.visibility = View.VISIBLE
         }
@@ -59,34 +68,53 @@ class FinanceFragment : Fragment() {
 
         binding.btnFinSave.setOnClickListener { saveFinance() }
 
-        loadFinanceList()
+        // Tombol Generate Tagihan SPP Bulanan
+        binding.btnGenerateSpp.setOnClickListener {
+            generateSppInvoices()
+        }
+    }
+
+    private fun generateSppInvoices() {
+        val cal = Calendar.getInstance()
+        val monthYear = "${cal.get(Calendar.YEAR)}-${String.format("%02d", cal.get(Calendar.MONTH) + 1)}"
+
+        AlertDialog.Builder(requireContext())
+            .setTitle("Generate Tagihan SPP")
+            .setMessage("Generate tagihan SPP untuk bulan $monthYear kepada semua siswa?")
+            .setPositiveButton("Ya") { _, _ ->
+                val count = db.generateSppInvoices(monthYear)
+                Toast.makeText(requireContext(), "Berhasil generate $count tagihan SPP", Toast.LENGTH_LONG).show()
+                loadFinanceList()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun saveFinance() {
-        val title  = binding.etFinTitle.text.toString().trim()
+        val title = binding.etFinTitle.text.toString().trim()
         val amtStr = binding.etFinAmount.text.toString().trim()
-        val date   = binding.etFinDate.text.toString().trim()
+        val date = binding.etFinDate.text.toString().trim()
 
         if (title.isEmpty() || amtStr.isEmpty() || date.isEmpty()) {
             Toast.makeText(requireContext(), "Judul, jumlah, dan tanggal wajib diisi", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val type     = if (binding.rbPemasukan.isChecked) "Pemasukan" else "Pengeluaran"
+        val type = if (binding.rbPemasukan.isChecked) "Pemasukan" else "Pengeluaran"
         val category = binding.spinnerCategory.selectedItem.toString()
-        val note     = binding.etFinNote.text.toString().trim()
+        val note = binding.etFinNote.text.toString().trim()
 
         val finance = Finance(
-            title    = title,
-            amount   = amtStr.toLongOrNull() ?: 0L,
-            type     = type,
+            title = title,
+            amount = amtStr.toLongOrNull() ?: 0L,
+            type = type,
             category = category,
-            date     = date,
-            note     = note
+            date = date,
+            note = note
         )
 
         db.insertFinance(finance)
-        Toast.makeText(requireContext(), "Transaksi disimpan!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(requireContext(), "Transaksi berhasil disimpan", Toast.LENGTH_SHORT).show()
         binding.cardForm.visibility = View.GONE
         clearFinanceForm()
         loadFinanceList()
@@ -95,10 +123,10 @@ class FinanceFragment : Fragment() {
     private fun loadFinanceList() {
         val list = db.getAllFinance()
 
-        val income  = list.filter { it.type == "Pemasukan" }.sumOf { it.amount }
+        val income = list.filter { it.type == "Pemasukan" }.sumOf { it.amount }
         val expense = list.filter { it.type == "Pengeluaran" }.sumOf { it.amount }
 
-        binding.tvTotalIn.text  = "Rp ${fmt.format(income)}"
+        binding.tvTotalIn.text = "Rp ${fmt.format(income)}"
         binding.tvTotalOut.text = "Rp ${fmt.format(expense)}"
 
         val displayList = list.map { f ->
@@ -106,11 +134,10 @@ class FinanceFragment : Fragment() {
             "$sign Rp ${fmt.format(f.amount)}  •  ${f.title}\n${f.date}  |  ${f.category}"
         }
 
-        val listAdapter = ArrayAdapter(requireContext(),
-            android.R.layout.simple_list_item_1, displayList)
+        val listAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, displayList)
         binding.listViewFinance.adapter = listAdapter
 
-        // Long-click hapus
+        // Long click to delete
         binding.listViewFinance.setOnItemLongClickListener { _, _, position, _ ->
             val item = list[position]
             AlertDialog.Builder(requireContext())

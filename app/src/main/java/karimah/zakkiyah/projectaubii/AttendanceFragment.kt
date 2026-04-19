@@ -1,10 +1,14 @@
 package karimah.zakkiyah.projectaubii
 
+import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.os.Bundle
-import android.view.*
-import android.widget.*
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import karimah.zakkiyah.projectaubii.databinding.FragmentAttendanceBinding
 import java.util.Calendar
@@ -15,9 +19,13 @@ class AttendanceFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var db: DatabaseHelper
 
-    private val statusList = arrayOf("Hadir", "Izin", "Sakit", "Absen")
+    private val statusList = arrayOf("Hadir", "Izin", "Sakit")
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         _binding = FragmentAttendanceBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -26,43 +34,54 @@ class AttendanceFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         db = DatabaseHelper(requireContext())
 
-
-        val userNames = db.getAllUsers().map { it.name }
-
-        val acAdapter = ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_dropdown_item_1line,
-            userNames
-        )
-        binding.actvUserName.setAdapter(acAdapter)
-
-        // Spinner status
-        val spinAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, statusList)
-        spinAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        binding.spinnerStatus.adapter = spinAdapter
-
-        binding.etDate.setOnClickListener { showDatePicker() }
-
-        binding.etCheckIn.setOnClickListener {
-            showTimePicker { binding.etCheckIn.setText(it) }
-        }
-
-        binding.etCheckOut.setOnClickListener {
-            showTimePicker { binding.etCheckOut.setText(it) }
-        }
+        setupAutoComplete()
+        setupStatusSpinner()
+        setupDateTimePickers()
 
         binding.btnSaveAttendance.setOnClickListener { saveAttendance() }
 
         loadAttendanceList()
     }
 
+    private fun setupAutoComplete() {
+        val allUsers = db.getAllUsers().map { it.name }
+        val adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            allUsers
+        )
+        binding.actvUserName.setAdapter(adapter)
+    }
+
+    private fun setupStatusSpinner() {
+        val adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_item,
+            statusList
+        )
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spinnerStatus.adapter = adapter
+    }
+
+    private fun setupDateTimePickers() {
+        binding.etDate.setOnClickListener { showDatePicker() }
+
+        binding.etCheckIn.setOnClickListener {
+            showTimePicker { time -> binding.etCheckIn.setText(time) }
+        }
+
+        binding.etCheckOut.setOnClickListener {
+            showTimePicker { time -> binding.etCheckOut.setText(time) }
+        }
+    }
+
     private fun showDatePicker() {
         val cal = Calendar.getInstance()
         DatePickerDialog(
             requireContext(),
-            { _, y, m, d ->
-                val date = "%04d-%02d-%02d".format(y, m + 1, d)
-                binding.etDate.setText(date)
+            { _, year, month, day ->
+                val dateStr = "%04d-%02d-%02d".format(year, month + 1, day)
+                binding.etDate.setText(dateStr)
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -74,9 +93,9 @@ class AttendanceFragment : Fragment() {
         val cal = Calendar.getInstance()
         TimePickerDialog(
             requireContext(),
-            { _, h, min ->
-                val time = "%02d:%02d".format(h, min)
-                onSet(time)
+            { _, hour, minute ->
+                val timeStr = "%02d:%02d".format(hour, minute)
+                onSet(timeStr)
             },
             cal.get(Calendar.HOUR_OF_DAY),
             cal.get(Calendar.MINUTE),
@@ -92,7 +111,7 @@ class AttendanceFragment : Fragment() {
         val status = binding.spinnerStatus.selectedItem.toString()
 
         if (name.isEmpty() || date.isEmpty() || checkIn.isEmpty()) {
-            Toast.makeText(requireContext(), "Nama, tanggal, dan check-in wajib diisi", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Nama, tanggal, dan jam check-in wajib diisi", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -129,16 +148,15 @@ class AttendanceFragment : Fragment() {
 
         binding.listViewAttendance.setOnItemLongClickListener { _, _, position, _ ->
             val item = list[position]
-
-            android.app.AlertDialog.Builder(requireContext())
-                .setTitle("Hapus data?")
+            AlertDialog.Builder(requireContext())
+                .setTitle("Hapus Absensi?")
+                .setMessage("${item.date} - ${item.userName} (${item.status})")
                 .setPositiveButton("Hapus") { _, _ ->
                     db.deleteAttendance(item.id)
                     loadAttendanceList()
                 }
                 .setNegativeButton("Batal", null)
                 .show()
-
             true
         }
     }
